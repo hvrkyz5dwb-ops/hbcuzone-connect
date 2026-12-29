@@ -105,8 +105,10 @@ export function useEventComments(eventId: string | null) {
 
 export function useOrgs() {
   const { profile } = useProfile();
+  const { user } = useSession();
   return useQuery({
     queryKey: ["campus-orgs", profile?.school_id ?? null],
+    enabled: !!user,
     queryFn: () => fetchOrgs(profile?.school_id ?? null),
     staleTime: 60_000,
   });

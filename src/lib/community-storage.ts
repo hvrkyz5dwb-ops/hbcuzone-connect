@@ -53,7 +53,7 @@ export async function refreshCommunityPosts(): Promise<void> {
     try {
       const { data: posts, error } = await supabase
         .from("campus_posts")
-        .select("id, author_id, school_name, body, visibility, tag, created_at")
+        .select("id, author_id, school_name, body, visibility, tag, created_at, like_count")
         .eq("status", "active")
         .order("created_at", { ascending: false })
         .limit(200);
@@ -61,8 +61,10 @@ export async function refreshCommunityPosts(): Promise<void> {
 
       const ids = posts.map((p) => p.id);
       const authorIds = Array.from(new Set(posts.map((p) => p.author_id)));
+      const { data: auth } = await supabase.auth.getUser();
+      const myId = auth.user?.id ?? null;
 
-      const [{ data: comments }, { data: likes }, { data: people }, { data: me }] = await Promise.all([
+      const [{ data: comments }, { data: likes, error: likesError }, { data: people }] = await Promise.all([
         ids.length
           ? supabase
               .from("campus_post_comments")
@@ -71,16 +73,15 @@ export async function refreshCommunityPosts(): Promise<void> {
               .eq("status", "active")
               .order("created_at", { ascending: true })
           : Promise.resolve({ data: [] as never[] }),
-        ids.length
-          ? supabase.from("campus_post_likes").select("post_id, user_id").in("post_id", ids)
-          : Promise.resolve({ data: [] as never[] }),
+        ids.length && myId
+          ? supabase.from("campus_post_likes").select("post_id, user_id").eq("user_id", myId).in("post_id", ids)
+          : Promise.resolve({ data: [] as never[], error: null }),
         authorIds.length
           ? supabase.from("public_profiles").select("id, display_name, full_name, username").in("id", authorIds)
           : Promise.resolve({ data: [] as never[] }),
-        supabase.auth.getUser(),
       ]);
 
-      const myId = (me as { user?: { id: string } } | null)?.user?.id ?? null;
+      if (likesError) throw likesError;
       const nameById = new Map<string, string>();
       for (const p of (people ?? []) as { id: string }[]) nameById.set(p.id, nameFor(p as never));
 
@@ -101,7 +102,7 @@ export async function refreshCommunityPosts(): Promise<void> {
         authorId: p.author_id,
         text: p.body,
         createdAt: +new Date(p.created_at),
-        likes: ((likes ?? []) as { post_id: string }[]).filter((l) => l.post_id === p.id).length,
+        likes: p.like_count,
         likedByMe: !!myId && ((likes ?? []) as { post_id: string; user_id: string }[]).some((l) => l.post_id === p.id && l.user_id === myId),
         visibility: (p.visibility === "public" ? "public" : "campus") as "campus" | "public",
         tag: ((p.tag as PostTag) ?? "chatter") as PostTag,
@@ -167,11 +168,13 @@ export async function toggleLikeCommunityPost(id: string) {
   const uid = auth.user?.id;
   if (!uid) return;
   const liked = cache.find((p) => p.id === id)?.likedByMe;
+  let error;
   if (liked) {
-    await supabase.from("campus_post_likes").delete().eq("post_id", id).eq("user_id", uid);
+    ({ error } = await supabase.from("campus_post_likes").delete().eq("post_id", id).eq("user_id", uid));
   } else {
-    await supabase.from("campus_post_likes").insert({ post_id: id, user_id: uid });
+    ({ error } = await supabase.from("campus_post_likes").insert({ post_id: id, user_id: uid }));
   }
+  if (error) throw error;
   await refreshCommunityPosts();
 }
 

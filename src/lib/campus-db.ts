@@ -159,11 +159,16 @@ export type StudentOrg = {
 };
 
 export async function fetchOrgs(schoolId?: string | null) {
-  let q = supabase.from("student_orgs").select("*").order("follower_count", { ascending: false }).limit(50);
+  let q = supabase.from("student_org_directory").select("*").order("follower_count", { ascending: false }).limit(50);
   if (schoolId) q = q.eq("school_id", schoolId);
   const { data, error } = await q;
   if (error) throw error;
-  return (data ?? []) as StudentOrg[];
+  if (!data?.length) return [] as StudentOrg[];
+  const { data: contacts, error: contactError } = await supabase.from("student_orgs")
+    .select("id, contact_email").in("id", data.flatMap((org) => org.id ? [org.id] : []));
+  if (contactError) throw contactError;
+  const emailById = new Map((contacts ?? []).map((org) => [org.id, org.contact_email]));
+  return data.map((org) => ({ ...org, contact_email: emailById.get(org.id ?? "") ?? null })) as StudentOrg[];
 }
 
 export async function fetchMyFollows(userId: string) {

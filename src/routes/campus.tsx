@@ -550,7 +550,7 @@ function MapSection({ events, onOpen }: { events: CampusEvent[]; onOpen: (id: st
 
 function OrgsSection({ query }: { query: string }) {
   const { session } = useSession();
-  const { data: orgs = [], isLoading } = useOrgs();
+  const { data: orgs = [], isLoading, isError, refetch } = useOrgs();
   const follows = useOrgFollows();
   const followSet = new Set(follows.data ?? []);
   const needle = query.trim().toLowerCase();
@@ -558,6 +558,19 @@ function OrgsSection({ query }: { query: string }) {
     ? orgs.filter((o) => `${o.name} ${o.bio ?? ""} ${o.category}`.toLowerCase().includes(needle))
     : orgs;
 
+  if (!session) {
+    return <div className="mx-5 mt-4 rounded-2xl border border-border bg-card p-6 text-center">
+      <p className="text-sm font-semibold">Sign in to explore organizations</p>
+      <p className="mt-1 text-xs text-muted-foreground">Create an account or sign in to use this feature.</p>
+      <button onClick={requestAuthentication} className="tap mt-3 min-h-11 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground">Sign in or create account</button>
+    </div>;
+  }
+  if (isError) {
+    return <div className="mx-5 mt-4 rounded-2xl border border-border bg-card p-6 text-center">
+      <p className="text-sm font-semibold">Organizations couldn't load</p>
+      <button onClick={() => refetch()} className="tap mt-2 min-h-11 text-sm text-primary">Retry</button>
+    </div>;
+  }
   if (isLoading) {
     return <PageLoader message="Loading organizations…" />;
   }

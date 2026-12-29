@@ -414,7 +414,7 @@ export function CommunityBoard() {
                     <div className="mt-2 flex items-center gap-4">
                       <button
                         type="button"
-                        onClick={() => toggleLikeCommunityPost(p.id)}
+                        onClick={() => toggleLikeCommunityPost(p.id).catch(() => toast.error("Couldn't update your like. Try again."))}
                         className="tap inline-flex items-center gap-1 text-xs text-muted-foreground"
                       >
                         <Heart className={`h-3.5 w-3.5 ${p.likedByMe ? "fill-current" : ""}`} style={p.likedByMe ? { color: "var(--plugu-gold)" } : undefined} />

@@ -2,6 +2,8 @@
 
 - [x] Create the authorized PlugU V2 draft; stop V2 work if isolated test-data setup fails
 - [ ] PlugU V2 — private sandbox: draft agent is checking isolation and implementing the full brief; waits on its report, no production rollout
+- [ ] V2 authentication/onboarding follow-up: user must submit the new brief in the isolated draft's own chat; no main-app changes
+- [x] Approved live privacy fixes: restrict individual follows/likes and organization emails; preserve directory/counts; five regression tests, browser guest gate, production build and independent review passed; all three findings closed
 
 - [x] Audit placeholder content and unfinished visible features
 - [x] Add guest entry and public browsing without redirect loops

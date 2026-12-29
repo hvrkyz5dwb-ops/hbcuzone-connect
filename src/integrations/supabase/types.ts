@@ -375,6 +375,13 @@ export type Database = {
             foreignKeyName: "campus_events_org_fk"
             columns: ["org_id"]
             isOneToOne: false
+            referencedRelation: "student_org_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campus_events_org_fk"
+            columns: ["org_id"]
+            isOneToOne: false
             referencedRelation: "student_orgs"
             referencedColumns: ["id"]
           },
@@ -737,6 +744,7 @@ export type Database = {
           body: string
           created_at: string
           id: string
+          like_count: number
           school_id: string | null
           school_name: string | null
           status: string
@@ -749,6 +757,7 @@ export type Database = {
           body: string
           created_at?: string
           id?: string
+          like_count?: number
           school_id?: string | null
           school_name?: string | null
           status?: string
@@ -760,6 +769,7 @@ export type Database = {
           body?: string
           created_at?: string
           id?: string
+          like_count?: number
           school_id?: string | null
           school_name?: string | null
           status?: string
@@ -2359,6 +2369,13 @@ export type Database = {
             foreignKeyName: "org_announcements_org_id_fkey"
             columns: ["org_id"]
             isOneToOne: false
+            referencedRelation: "student_org_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "org_announcements_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
             referencedRelation: "student_orgs"
             referencedColumns: ["id"]
           },
@@ -2382,6 +2399,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "org_follows_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "student_org_directory"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "org_follows_org_id_fkey"
             columns: ["org_id"]
@@ -3484,6 +3508,63 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: true
             referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_org_directory: {
+        Row: {
+          avatar_url: string | null
+          bio: string | null
+          category: string | null
+          created_at: string | null
+          follower_count: number | null
+          id: string | null
+          instagram: string | null
+          is_verified: boolean | null
+          name: string | null
+          owner_user_id: string | null
+          school_id: string | null
+          slug: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          bio?: string | null
+          category?: string | null
+          created_at?: string | null
+          follower_count?: number | null
+          id?: string | null
+          instagram?: string | null
+          is_verified?: boolean | null
+          name?: string | null
+          owner_user_id?: string | null
+          school_id?: string | null
+          slug?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          bio?: string | null
+          category?: string | null
+          created_at?: string | null
+          follower_count?: number | null
+          id?: string | null
+          instagram?: string | null
+          is_verified?: boolean | null
+          name?: string | null
+          owner_user_id?: string | null
+          school_id?: string | null
+          slug?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_orgs_school_id_fkey"
+            columns: ["school_id"]
+            isOneToOne: false
+            referencedRelation: "schools"
             referencedColumns: ["id"]
           },
         ]

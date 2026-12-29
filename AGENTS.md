@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Schema changes use Lovable's migration tool and its generated Drizzle history; never hand-edit migration metadata.
+- Social totals are maintained by database triggers, not client-writable counts; directory reads explicitly omit private contact fields.
