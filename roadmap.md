@@ -1,5 +1,8 @@
 # Roadmap
 
+- [ ] Create the authorized PlugU V2 draft; proceed only with isolated test data, never shared live data
+- [ ] V2 implementation and QA run in the draft's own conversation; no production rollout
+
 - [x] Audit placeholder content and unfinished visible features
 - [x] Add guest entry and public browsing without redirect loops
 - [x] Gate account-only actions with return-to-screen sign-in prompt

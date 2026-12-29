@@ -306,7 +306,7 @@ export async function fetchTours(campusId: string): Promise<CampusTour[]> {
     .in("tour_id", tours.map((tour) => tour.id));
   if (stopsError) throw stopsError;
 
-  const toursWithStops = new Set((stops ?? []).map((stop) => stop.tour_id));
+  const toursWithStops = new Set((stops ?? []).map((stop: { tour_id: string }) => stop.tour_id));
   return tours.filter((tour) => toursWithStops.has(tour.id));
 }
 
