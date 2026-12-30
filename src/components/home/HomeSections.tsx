@@ -18,6 +18,7 @@ import { useHomeLayout } from "@/hooks/use-home-layout";
 import { HOME_SECTIONS, type HomeSectionKey } from "@/lib/campus-os";
 import { fetchOpportunities } from "@/lib/hiring-db";
 import { useActiveCampus } from "@/hooks/use-campus-os";
+import { useCampusEvents } from "@/hooks/use-campus";
 import { useSession } from "@/hooks/use-session";
 
 const db = supabase as any;
@@ -113,29 +114,22 @@ function AroundYou() {
 /* ----------------------------------- Tonight ---------------------------------- */
 
 function Tonight() {
-  const { campus } = useActiveCampus();
-  const q = useQuery({
-    queryKey: ["home-tonight", campus?.school_id ?? campus?.id ?? "all"],
-    staleTime: 60_000,
-    queryFn: async () => {
-      const now = new Date();
-      const end = new Date(now.getTime() + 18 * 3600_000);
-      const { data } = await db
-        .from("campus_events")
-        .select("id, title, location, starts_at, category, status")
-        .eq("status", "published")
-        .gte("starts_at", now.toISOString())
-        .lte("starts_at", end.toISOString())
-        .order("starts_at", { ascending: true })
-        .limit(6);
-      return (data ?? []) as any[];
-    },
-  });
+  // Same campus-scoped, real event feed as the Events screen, narrowed to the
+  // next 18 hours. Events from other schools never appear here.
+  const events = useCampusEvents();
+  const now = Date.now();
+  const soon = (events.data ?? [])
+    .filter((e) => {
+      const t = new Date(e.starts_at).getTime();
+      return t >= now && t <= now + 18 * 3600_000;
+    })
+    .slice(0, 6);
+  const q = { isPending: events.isPending, data: soon };
 
   return (
     <section className="mt-7" aria-labelledby="home-tonight">
-      <SectionHeader title="Campus Events" />
-      <h2 id="home-tonight" className="sr-only">Campus Events</h2>
+      <SectionHeader title="Tonight" />
+      <h2 id="home-tonight" className="sr-only">Tonight</h2>
       {/* Reserved height so the skeleton, rail and empty state all occupy the same space. */}
       <div className="min-h-[112px]">
       {q.isPending ? (
@@ -259,6 +253,7 @@ function CampusUpdates() {
 /* --------------------------------- Your Activity ------------------------------ */
 
 function YourActivity() {
+  const navigate = useNavigate();
   const { session } = useSession();
   const orders = useMyOrders("all");
   const unread = useUnreadCount() ?? 0;
@@ -275,7 +270,7 @@ function YourActivity() {
 
   return (
     <section className="mt-7" aria-labelledby="home-activity">
-      <SectionHeader title="Your Activity" action="Profile" onAction={() => { window.location.href = "/me"; }} />
+      <SectionHeader title="Your Activity" action="Profile" onAction={() => navigate({ to: "/me" })} />
       <h2 id="home-activity" className="sr-only">Your Activity</h2>
       <div className="grid grid-cols-2 gap-2 px-5">
         {tiles.map((t) => (

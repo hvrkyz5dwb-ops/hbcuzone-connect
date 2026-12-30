@@ -1,9 +1,9 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   Home,
-  RadioTower,
+  Search,
+  MessageCircle,
   User,
-  Store,
   Sun,
   Moon,
   Sparkles,
@@ -37,6 +37,7 @@ import { useUnreadCount } from "@/hooks/use-messages";
 import { useMyBusiness } from "@/hooks/use-business";
 import { isAppReviewEmail } from "@/lib/auth";
 import { useHbcusVerification } from "@/hooks/use-hbcus-verification";
+import { sellDestination } from "@/lib/sell-destination";
 import {
   hasOnboarded,
   markOnboarded,
@@ -47,15 +48,15 @@ import {
   FIRST_FEED_EVENT,
 } from "@/lib/first-launch";
 
-type Tab = { to: string; label: string; icon: LucideIcon };
+type Tab = { to: string; label: string; icon: LucideIcon; tour: string; protected?: boolean };
 
-// Exactly five primary destinations. Everything else lives inside one of
-// them — the floating "P" is an action, not a sixth tab.
+// Five primary destinations: Home, Explore, Sell (the PlugU "P"), Messages,
+// Profile. `tour` keys match the coach-mark targets in CoachMarks.tsx.
 const tabs: Tab[] = [
-  { to: "/", label: "Home", icon: Home },
-  { to: "/pulse", label: "Now", icon: RadioTower },
-  { to: "/market", label: "Market", icon: Store },
-  { to: "/me", label: "Me", icon: User },
+  { to: "/", label: "Home", icon: Home, tour: "home" },
+  { to: "/market", label: "Explore", icon: Search, tour: "market" },
+  { to: "/messages", label: "Messages", icon: MessageCircle, tour: "inbox", protected: true },
+  { to: "/me", label: "Profile", icon: User, tour: "profile", protected: true },
 ];
 
 type QuickAction = { to: string; label: string; icon: LucideIcon; hint: string };
@@ -65,7 +66,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
   const navigate = useNavigate();
   const { theme, toggle } = useTheme();
   const [plugOpen, setPlugOpen] = useState(false);
-  // Tap the "P" for the Campus Hub; hold it for seller quick actions.
+  // Tap the "P" to sell; hold it for quick actions.
   const pressTimer = useRef<number | null>(null);
   const longPress = useRef(false);
   const { unread } = useNotifications();
@@ -296,6 +297,20 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
                 Sign In
               </Link>
             )}
+            {session && (
+              <Link
+                to="/me"
+                aria-label="Open your profile"
+                className="tap grid h-8 w-8 place-items-center overflow-hidden rounded-full border bg-secondary text-[11px] font-bold text-primary"
+                style={{ borderColor: "color-mix(in oklab, var(--plugu-gold) 55%, transparent)" }}
+              >
+                {profile?.avatar_url ? (
+                  <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  (profile?.display_name || profile?.full_name || "P").trim()[0]?.toUpperCase() ?? "P"
+                )}
+              </Link>
+            )}
             <button
               onClick={toggle}
               aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
@@ -344,16 +359,19 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
                 "0 1px 0 rgba(255,255,255,0.05) inset, 0 -18px 50px -30px rgba(244,201,106,0.28)",
             }}
           >
-            <ul className="relative grid grid-cols-5 items-end px-3 pb-2 pt-2">
-              {/* Floating action: tap for the Campus Hub, hold for quick actions. */}
-              <li className="order-3 z-10 -mt-5 flex justify-center">
+            <ul className="relative grid grid-cols-5 items-end px-2 pb-1.5 pt-2">
+              {/* Sell: the PlugU "P". Tap to sell, hold for quick actions. */}
+              <li className="order-3 flex justify-center">
                 <button
+                  type="button"
                   onClick={() => {
                     if (longPress.current) {
                       longPress.current = false;
                       return;
                     }
-                    navigate({ to: "/campus" });
+                    const dest = sellDestination({ signedIn: !!session, business });
+                    if (dest === "auth") requestAuthentication();
+                    else navigate({ to: dest });
                   }}
                   onPointerDown={() => {
                     longPress.current = false;
@@ -368,62 +386,55 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
                   onPointerLeave={() => {
                     if (pressTimer.current) window.clearTimeout(pressTimer.current);
                   }}
-                  className="tap plugu-breathe pointer-events-auto relative grid h-14 w-14 place-items-center overflow-hidden rounded-full border-4 border-background"
-                  style={{
-                    background:
-                      "radial-gradient(circle at 30% 25%, #1c1c1c 0%, #0a0a0a 60%, #000 100%)",
-                    border: "1px solid color-mix(in oklab, var(--plugu-gold) 65%, transparent)",
-                  }}
-                  aria-label="Open Campus Hub — hold for quick actions"
+                  onContextMenu={(event) => event.preventDefault()}
+                  className={`tap relative flex min-w-0 flex-col items-center gap-0.5 px-1 py-1 text-[11px] font-medium transition-colors ${
+                    pathname.startsWith("/seller") ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                  }`}
+                  aria-label="Sell on PlugU. Hold for quick actions"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-[2px] rounded-full pointer-events-none"
-                    style={{
-                      background:
-                        "conic-gradient(from 210deg, transparent 0deg, rgba(244,201,106,0.55) 60deg, transparent 140deg, transparent 360deg)",
-                      filter: "blur(7px)",
-                      opacity: 0.7,
-                    }}
-                  />
+                  {/* PlugU's own app icon (the gold P), shown whole and unaltered. */}
                   <img
-                    src={pluguLogo}
+                    src="/icon-192.png"
                     alt=""
                     aria-hidden="true"
-                    className="relative h-7 w-7 object-contain"
+                    width={44}
+                    height={44}
+                    className="-mt-4 h-11 w-11 rounded-[12px] object-cover"
                     style={{
-                      filter:
-                        "drop-shadow(0 0 10px rgba(244,201,106,0.75)) drop-shadow(0 0 2px rgba(244,201,106,0.9))",
+                      border: "1px solid color-mix(in oklab, var(--plugu-gold) 60%, transparent)",
+                      boxShadow: "0 0 18px -6px rgba(244,201,106,0.65)",
                     }}
                   />
+                  <span className="truncate">Sell</span>
                 </button>
               </li>
               {tabs.map((t, idx) => {
                 const Icon = t.icon;
-                const active = pathname === t.to;
+                const active = t.to === "/" ? pathname === "/" : pathname === t.to || pathname.startsWith(`${t.to}/`);
+                const showUnread = t.to === "/messages" && inboxUnread > 0;
                 return (
                   <li
                     key={t.to}
-                    className="flex justify-center"
+                    className="flex min-w-0 justify-center"
                     style={{ order: idx < 2 ? idx + 1 : idx + 2 }}
                   >
                     <Link
                       to={t.to}
                       onClick={(event) => {
-                        if (!session && t.to === "/me") {
+                        if (!session && t.protected) {
                           event.preventDefault();
                           requestAuthentication();
                         }
                       }}
                       aria-current={active ? "page" : undefined}
-                      data-tour={t.label.toLowerCase()}
-                      className={`tap relative flex min-w-0 flex-col items-center gap-0.5 px-1 py-1 text-[9px] font-semibold uppercase tracking-[0.08em] transition-colors ${
-                        active ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                      data-tour={t.tour}
+                      className={`tap relative flex min-w-0 flex-col items-center gap-0.5 px-1 py-1 text-[11px] transition-colors ${
+                        active ? "font-bold text-primary" : "font-medium text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       <span className="relative">
-                        <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 1.75} />
-                        {t.label === "Me" && inboxUnread > 0 && (
+                        <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.4 : 1.75} />
+                        {showUnread && (
                           <span
                             className="absolute -top-1 -right-2 min-w-[16px] h-[16px] px-1 grid place-items-center rounded-full text-[9px] font-bold text-black"
                             style={{ background: "var(--plugu-gold)" }}
@@ -432,16 +443,8 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
                           </span>
                         )}
                       </span>
-                      <span className="truncate">{t.label}</span>
-                      {t.label === "Me" && inboxUnread > 0 && (
-                        <span className="sr-only">{inboxUnread} unread messages</span>
-                      )}
-                      {active && (
-                        <span
-                          className="plugu-underline absolute -bottom-1 h-[3px] w-6 rounded-full"
-                          style={{ background: "var(--plugu-gold)" }}
-                        />
-                      )}
+                      <span className="max-w-full truncate">{t.label}</span>
+                      {showUnread && <span className="sr-only">{inboxUnread} unread messages</span>}
                     </Link>
                   </li>
                 );

@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { BadgeCheck, ChevronDown, Clock3, GraduationCap, ShieldAlert, X } from "lucide-react";
+import { BadgeCheck, ChevronDown, Clock3, GraduationCap, MapPin, ShieldAlert, X } from "lucide-react";
 import { SchoolPicker } from "@/components/SchoolPicker";
 import { useCampusScope } from "@/hooks/use-campus-scope";
 import { useProfile } from "@/hooks/use-profile";
@@ -53,7 +53,7 @@ export function VerificationPill({ state, className = "" }: { state: Verificatio
   );
 }
 
-export function CampusBar({ subtitle }: { subtitle?: ReactNode }) {
+export function CampusBar({ subtitle, variant = "card" }: { subtitle?: ReactNode; variant?: "card" | "compact" }) {
   const { campusName, homeCampusName, exploring, setCampus, resetToHome } = useCampusScope();
   const state = useVerificationState();
   const [open, setOpen] = useState(false);
@@ -62,6 +62,20 @@ export function CampusBar({ subtitle }: { subtitle?: ReactNode }) {
 
   return (
     <section className="px-4 pt-3 sm:px-5">
+      {variant === "compact" ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={`Switch campus. Currently ${campusName === "Your campus" ? "no campus chosen" : campusName}`}
+          className="tap grid h-12 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 text-left transition-colors hover:border-primary/40"
+        >
+          <MapPin className="h-[18px] w-[18px]" style={{ color: "var(--plugu-gold)" }} aria-hidden="true" />
+          <span className="truncate text-[15px] font-semibold text-foreground">
+            {campusName === "Your campus" ? "Choose your campus" : campusName}
+          </span>
+          <ChevronDown className="h-[18px] w-[18px]" style={{ color: "var(--plugu-gold)" }} aria-hidden="true" />
+        </button>
+      ) : (
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-border bg-card/80 px-3 py-2 backdrop-blur">
         <span
           className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border"
@@ -86,6 +100,7 @@ export function CampusBar({ subtitle }: { subtitle?: ReactNode }) {
           Switch <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>
+      )}
 
       {exploring && (
         <button
@@ -131,7 +146,8 @@ export function CampusBar({ subtitle }: { subtitle?: ReactNode }) {
 
               <div className="mt-4">
                 <SchoolPicker
-                  value={editing ? "" : campusName}
+                  // No campus chosen yet (guest): open straight on the search box.
+                  value={editing || campusName === "Your campus" ? "" : campusName}
                   onChange={(name) => {
                     // An empty name means "clear the chip and let me search again".
                     // Keep the sheet open, otherwise changing campus is impossible.
