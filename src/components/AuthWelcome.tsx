@@ -18,6 +18,7 @@ type AuthWelcomeProps = {
   onGuest: () => void;
   onOAuth: (provider: OAuthProvider) => void;
   onSignIn: () => void;
+  showProviders: boolean;
 };
 
 export function AuthWelcome({
@@ -31,6 +32,7 @@ export function AuthWelcome({
   onGuest,
   onOAuth,
   onSignIn,
+  showProviders,
 }: AuthWelcomeProps) {
   return (
     <section
@@ -74,7 +76,9 @@ export function AuthWelcome({
             Sign in with School Email
           </Button>
 
-          <ProviderButtons busy={busy} oauthBusy={oauthBusy} onOAuth={onOAuth} />
+          {showProviders && (
+            <ProviderButtons busy={busy} oauthBusy={oauthBusy} onOAuth={onOAuth} />
+          )}
         </div>
 
         <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-center gap-2 text-left text-xs leading-relaxed text-muted-foreground">
