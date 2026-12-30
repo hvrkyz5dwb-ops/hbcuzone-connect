@@ -13,8 +13,45 @@ async function handleAuthCallback(rawUrl: string): Promise<void> {
   }
   if (url.protocol !== "plugu:") return;
 
-  const queryCode = url.searchParams.get("code");
   const hash = new URLSearchParams(url.hash.replace(/^#/, ""));
+
+  // Apple / Google result from the system browser sheet. Accepted only with
+  // the one-time code this device issued when the person tapped the button.
+  if (rawUrl.startsWith("plugu://oauth-callback")) {
+    const { NATIVE_OAUTH_EVENT, closeNativeBrowser, consumeNativeNonce } = await import(
+      "@/lib/native-oauth"
+    );
+    const announce = (detail: { ok: true } | { ok: false; reason: string }) =>
+      window.dispatchEvent(new CustomEvent(NATIVE_OAUTH_EVENT, { detail }));
+    const trusted = consumeNativeNonce(hash.get("n") ?? url.searchParams.get("n"));
+    void closeNativeBrowser();
+    if (!trusted) {
+      announce({ ok: false, reason: "not_completed" });
+      return;
+    }
+    const failure = url.searchParams.get("error") ?? hash.get("error");
+    const access = hash.get("access_token");
+    const refresh = hash.get("refresh_token");
+    if (failure || !access || !refresh) {
+      announce({ ok: false, reason: failure ?? "not_completed" });
+      return;
+    }
+    try {
+      const { supabase } = await import("@/integrations/supabase/client");
+      const { error } = await supabase.auth.setSession({
+        access_token: access,
+        refresh_token: refresh,
+      });
+      if (error) throw error;
+      announce({ ok: true });
+    } catch (error) {
+      console.error("[PlugU:auth] native sign-in failed", error);
+      announce({ ok: false, reason: "not_completed" });
+    }
+    return;
+  }
+
+  const queryCode = url.searchParams.get("code");
   const accessToken = hash.get("access_token");
   const refreshToken = hash.get("refresh_token");
   const isRecovery = hash.get("type") === "recovery" || url.searchParams.get("type") === "recovery";

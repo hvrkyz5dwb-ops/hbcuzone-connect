@@ -10,12 +10,14 @@ import { POLICY_VERSION, recordPolicyAcceptance } from "@/lib/policy";
 import { friendlyError } from "@/lib/friendly-errors";
 import { AuthWelcome, ProviderButtons } from "@/components/AuthWelcome";
 import { isNativeApp } from "@/lib/native";
+import { nativeOAuthSupported, startNativeOAuth } from "@/lib/native-oauth";
 import {
   oauthErrorMessage,
   oauthReturnError,
   parseEnabledProviders,
   providerBlocked,
   providerUnavailableMessage,
+  visibleProviders,
   type SocialProvider,
 } from "@/lib/auth-providers";
 import { lovable } from "@/integrations/lovable/index";
@@ -133,13 +135,13 @@ function AuthPage() {
 
   const [busy, setBusy] = useState(false);
   const [oauthBusy, setOauthBusy] = useState<SocialProvider | null>(null);
-  // The iPhone/iPad/Android shell shows the site inside an embedded web view.
-  // Google refuses to sign people in there and Apple's page opens outside the
-  // app, so neither can return a session. Until a native sign-in flow ships,
-  // the shell offers school email only instead of buttons that dead-end.
-  const [socialAvailable] = useState<boolean>(
-    () => !(isNativeApp() || /PlugUApp/.test(window.navigator.userAgent)),
+  // The phone app shows the site inside an embedded web view, where Google
+  // refuses sign-ins. There, Apple and Google run through the system browser
+  // sheet, and only in app builds that include it.
+  const [nativeShell] = useState<boolean>(
+    () => isNativeApp() || /PlugUApp/.test(window.navigator.userAgent),
   );
+  const [nativeFlow] = useState<boolean>(() => nativeOAuthSupported());
   const [returning, setReturning] = useState<boolean>(() => readReturnProvider() !== null);
   const [enabledProviders, setEnabledProviders] = useState<Record<SocialProvider, boolean> | null>(
     null,
@@ -175,6 +177,16 @@ function AuthPage() {
   }, []);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+
+  const providers = useMemo(
+    () =>
+      visibleProviders({
+        native: nativeShell,
+        nativeFlowSupported: nativeFlow,
+        enabled: enabledProviders,
+      }),
+    [nativeShell, nativeFlow, enabledProviders],
+  );
 
   const emailCheck = useMemo(() => {
     const trimmed = email.trim();
@@ -231,6 +243,19 @@ function AuthPage() {
       window.sessionStorage.setItem(OAUTH_RETURN_KEY, provider);
     } catch {
       // The OAuth flow can still proceed when browser storage is unavailable.
+    }
+
+    if (nativeShell) {
+      const outcome = await startNativeOAuth(provider);
+      if (!outcome.ok) {
+        setOauthBusy(null);
+        clearReturnProvider();
+        setErr(oauthErrorMessage(provider, outcome.reason));
+        return;
+      }
+      // The session is set; reload so the signed-in check finishes the trip.
+      window.location.replace(`/auth?next=${encodeURIComponent(safeNext(next))}`);
+      return;
     }
 
     const result = await lovable.auth.signInWithOAuth(provider, {
@@ -451,7 +476,7 @@ function AuthPage() {
           onGuest={continueAsGuest}
           onOAuth={onOAuth}
           onSignIn={() => reset("sign-in")}
-          showProviders={socialAvailable}
+          providers={providers}
         />
       ) : (
         <div
@@ -735,7 +760,7 @@ function AuthPage() {
           </form>
         )}
 
-        {socialAvailable && (mode === "sign-in" || (mode === "sign-up" && !isBusiness)) && (
+        {providers.length > 0 && (mode === "sign-in" || (mode === "sign-up" && !isBusiness)) && (
           <div className="mt-5">
             <div className="flex items-center gap-3 text-[11px] uppercase tracking-widest text-muted-foreground">
               <span className="h-px flex-1 bg-border" aria-hidden="true" />
@@ -747,6 +772,7 @@ function AuthPage() {
                 busy={busy || oauthBusy !== null}
                 oauthBusy={oauthBusy}
                 onOAuth={onOAuth}
+                providers={providers}
               />
             </div>
           </div>

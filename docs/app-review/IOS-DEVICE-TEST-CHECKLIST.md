@@ -59,6 +59,27 @@ In Xcode:
 - [ ] NOT TESTED — Sign out, then relaunch: app opens signed out, no crash.
 - [ ] NOT TESTED — Corrupt/expired session: app returns to sign-in without a loop.
 
+### Apple and Google sign-in in the app (needs a NEW build)
+
+These buttons only appear in a build made after `@capacitor/browser` was added.
+On your Mac run `npm install`, then `npm run ios:sync`, then archive a new build
+with a higher build number. Older builds keep showing school email only.
+Apple must be switched on in the backend first; until then the app shows
+neither button (the App Store does not allow Google without Apple).
+
+- [ ] NOT TESTED — Welcome screen shows Continue with Apple and Continue with Google, same size, no scrolling needed.
+- [ ] NOT TESTED — Continue with Google opens a browser sheet inside the app (not the embedded page), and after choosing an account the sheet closes and Home shows you signed in.
+- [ ] NOT TESTED — Continue with Apple does the same, including "Hide My Email".
+- [ ] NOT TESTED — Closing the sheet early returns to the welcome screen with "sign-in was cancelled" and working buttons.
+- [ ] NOT TESTED — If the sheet stays on "Returning to PlugU…", tapping **Return to PlugU** finishes sign-in.
+- [ ] NOT TESTED — Force quit and relaunch: still signed in.
+
+### School email confirmation
+
+- [ ] NOT TESTED — Create Free Account with a real school address: the app says a verification link was sent and does NOT sign you in.
+- [ ] NOT TESTED — Signing in before opening the link shows "Please verify your email first" and **Resend verification email** works.
+- [ ] NOT TESTED — After opening the link, sign in: profile shows the right school and Verified Student.
+
 ### Orientation and layout
 - [ ] NOT TESTED — Portrait: no clipped controls, nothing under the status bar or home indicator.
 - [ ] NOT TESTED — Landscape: same, and the bottom bar stays fully visible and tappable.

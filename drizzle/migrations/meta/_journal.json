@@ -15,6 +15,13 @@
       "when": 1798589966147,
       "tag": "0001_scope_availability_and_announcements_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798593608314,
+      "tag": "0002_verify_students_after_email_confirmation",
+      "breakpoints": true
     }
   ]
 }

@@ -11,3 +11,4 @@
 
 - Schema changes use Lovable's migration tool and its generated Drizzle history; never hand-edit migration metadata.
 - Social totals are maintained by database triggers, not client-writable counts; directory reads explicitly omit private contact fields.
+- Social sign-in inside the Capacitor shell runs through the system browser sheet (`@capacitor/browser`) and the `/auth/native-return` bridge, never inside the web view: Google blocks embedded web views. Deep-link results are accepted only with the per-attempt nonce.

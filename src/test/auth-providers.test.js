@@ -31,3 +31,33 @@ describe("social sign-in rules", () => {
     );
   });
 });
+
+import { visibleProviders } from "../lib/auth-providers.ts";
+import { nonceMatches } from "../lib/native-oauth.ts";
+import { looksLikeAuthReturn } from "../lib/native-return-capture.ts";
+
+describe("phone app sign-in rules", () => {
+  const on = { apple: true, google: true };
+  test("the website always offers Apple and Google", () => {
+    expect(visibleProviders({ native: false, nativeFlowSupported: false, enabled: null })).toEqual(["apple", "google"]);
+  });
+  test("an app build without the browser sheet offers neither", () => {
+    expect(visibleProviders({ native: true, nativeFlowSupported: false, enabled: on })).toEqual([]);
+  });
+  test("the app never offers Google while Apple is switched off", () => {
+    expect(visibleProviders({ native: true, nativeFlowSupported: true, enabled: { apple: false, google: true } })).toEqual([]);
+    expect(visibleProviders({ native: true, nativeFlowSupported: true, enabled: on })).toEqual(["apple", "google"]);
+  });
+  test("a sign-in result is accepted only with this device's unexpired one-time code", () => {
+    const now = 1_000_000;
+    expect(nonceMatches(`abc.${now - 1000}`, "abc", now)).toBe(true);
+    expect(nonceMatches(`abc.${now - 1000}`, "xyz", now)).toBe(false);
+    expect(nonceMatches(`abc.${now - 11 * 60 * 1000}`, "abc", now)).toBe(false);
+    expect(nonceMatches(null, "abc", now)).toBe(false);
+  });
+  test("only a fresh provider return is handed to the app", () => {
+    expect(looksLikeAuthReturn("/auth/native-return", "?n=1", "#access_token=a&refresh_token=b")).toBe(true);
+    expect(looksLikeAuthReturn("/auth/native-return", "?n=1", "")).toBe(false);
+    expect(looksLikeAuthReturn("/auth", "", "#access_token=a")).toBe(false);
+  });
+});

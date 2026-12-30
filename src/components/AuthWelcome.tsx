@@ -18,7 +18,7 @@ type AuthWelcomeProps = {
   onGuest: () => void;
   onOAuth: (provider: OAuthProvider) => void;
   onSignIn: () => void;
-  showProviders: boolean;
+  providers: OAuthProvider[];
 };
 
 export function AuthWelcome({
@@ -32,7 +32,7 @@ export function AuthWelcome({
   onGuest,
   onOAuth,
   onSignIn,
-  showProviders,
+  providers,
 }: AuthWelcomeProps) {
   return (
     <section
@@ -76,9 +76,12 @@ export function AuthWelcome({
             Sign in with School Email
           </Button>
 
-          {showProviders && (
-            <ProviderButtons busy={busy} oauthBusy={oauthBusy} onOAuth={onOAuth} />
-          )}
+          <ProviderButtons
+            busy={busy}
+            oauthBusy={oauthBusy}
+            onOAuth={onOAuth}
+            providers={providers}
+          />
         </div>
 
         <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-center gap-2 text-left text-xs leading-relaxed text-muted-foreground">
@@ -157,10 +160,12 @@ export function ProviderButtons({
   busy,
   oauthBusy,
   onOAuth,
+  providers,
 }: {
   busy: boolean;
   oauthBusy: OAuthProvider | null;
   onOAuth: (provider: OAuthProvider) => void;
+  providers: OAuthProvider[];
 }) {
   // Apple and Google follow each brand's own button rules: equal size, the
   // official marks, white-on-dark for Apple, Google's dark theme.
@@ -168,6 +173,7 @@ export function ProviderButtons({
     "h-12 w-full rounded-2xl border transition-transform duration-150 hover:opacity-90 active:scale-[0.98]";
   return (
     <>
+      {providers.includes("apple") && (
       <Button
         type="button"
         onClick={() => onOAuth("apple")}
@@ -189,7 +195,9 @@ export function ProviderButtons({
         </span>
         Continue with Apple
       </Button>
+      )}
 
+      {providers.includes("google") && (
       <Button
         type="button"
         onClick={() => onOAuth("google")}
@@ -209,6 +217,7 @@ export function ProviderButtons({
         )}
         Continue with Google
       </Button>
+      )}
     </>
   );
 }

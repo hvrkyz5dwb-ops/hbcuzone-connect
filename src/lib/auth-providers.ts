@@ -52,3 +52,19 @@ export function oauthErrorMessage(provider: SocialProvider | null, raw: string):
   if (/failed to fetch|network|offline/.test(m)) return "You're offline. Check your connection and try again.";
   return `${name} sign-in couldn't finish. Please try again.`;
 }
+
+/**
+ * Which provider buttons a screen may show. The website shows both and
+ * explains when one is not ready. The phone app shows a provider only when it
+ * can really finish there, and never Google without Apple: the App Store
+ * requires Sign in with Apple wherever another provider is offered.
+ */
+export function visibleProviders(input: {
+  native: boolean;
+  nativeFlowSupported: boolean;
+  enabled: Record<SocialProvider, boolean> | null;
+}): SocialProvider[] {
+  if (!input.native) return ["apple", "google"];
+  if (!input.nativeFlowSupported || !input.enabled?.apple) return [];
+  return input.enabled.google ? ["apple", "google"] : ["apple"];
+}

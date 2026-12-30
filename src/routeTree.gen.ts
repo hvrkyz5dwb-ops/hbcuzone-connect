@@ -65,6 +65,7 @@ import { Route as UpgradeRouteImport } from './routes/upgrade'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AmbassadorsDashboardRouteImport } from './routes/ambassadors.dashboard'
+import { Route as AuthNativeReturnRouteImport } from './routes/auth_.native-return'
 import { Route as CheckoutListingIdRouteImport } from './routes/checkout.$listingId'
 import { Route as HiringIndexRouteImport } from './routes/hiring.index'
 import { Route as HiringIdRouteImport } from './routes/hiring.$id'
@@ -371,6 +372,11 @@ const AmbassadorsDashboardRoute = AmbassadorsDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AmbassadorsRoute,
 } as any)
+const AuthNativeReturnRoute = AuthNativeReturnRouteImport.update({
+  id: '/auth_/native-return',
+  path: '/auth/native-return',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CheckoutListingIdRoute = CheckoutListingIdRouteImport.update({
   id: '/$listingId',
   path: '/$listingId',
@@ -546,6 +552,7 @@ export interface FileRoutesByFullPath {
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/ambassadors/dashboard': typeof AmbassadorsDashboardRoute
+  '/auth/native-return': typeof AuthNativeReturnRoute
   '/checkout/$listingId': typeof CheckoutListingIdRoute
   '/hiring/$id': typeof HiringIdRoute
   '/hiring/business': typeof HiringBusinessRoute
@@ -627,6 +634,7 @@ export interface FileRoutesByTo {
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/ambassadors/dashboard': typeof AmbassadorsDashboardRoute
+  '/auth/native-return': typeof AuthNativeReturnRoute
   '/checkout/$listingId': typeof CheckoutListingIdRoute
   '/hiring/$id': typeof HiringIdRoute
   '/hiring/business': typeof HiringBusinessRoute
@@ -709,6 +717,7 @@ export interface FileRoutesById {
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/ambassadors/dashboard': typeof AmbassadorsDashboardRoute
+  '/auth_/native-return': typeof AuthNativeReturnRoute
   '/checkout/$listingId': typeof CheckoutListingIdRoute
   '/hiring/$id': typeof HiringIdRoute
   '/hiring/business': typeof HiringBusinessRoute
@@ -792,6 +801,7 @@ export interface FileRouteTypes {
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/ambassadors/dashboard'
+    | '/auth/native-return'
     | '/checkout/$listingId'
     | '/hiring/$id'
     | '/hiring/business'
@@ -873,6 +883,7 @@ export interface FileRouteTypes {
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/ambassadors/dashboard'
+    | '/auth/native-return'
     | '/checkout/$listingId'
     | '/hiring/$id'
     | '/hiring/business'
@@ -954,6 +965,7 @@ export interface FileRouteTypes {
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
     | '/ambassadors/dashboard'
+    | '/auth_/native-return'
     | '/checkout/$listingId'
     | '/hiring/$id'
     | '/hiring/business'
@@ -1035,6 +1047,7 @@ export interface RootRouteChildren {
   UpgradeRoute: typeof UpgradeRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  AuthNativeReturnRoute: typeof AuthNativeReturnRoute
   HiringIdRoute: typeof HiringIdRoute
   HiringBusinessRoute: typeof HiringBusinessRoute
   LearnTrackRoute: typeof LearnTrackRoute
@@ -1448,6 +1461,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AmbassadorsDashboardRouteImport
       parentRoute: typeof AmbassadorsRoute
     }
+    '/auth_/native-return': {
+      id: '/auth_/native-return'
+      path: '/auth/native-return'
+      fullPath: '/auth/native-return'
+      preLoaderRoute: typeof AuthNativeReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/checkout/$listingId': {
       id: '/checkout/$listingId'
       path: '/$listingId'
@@ -1741,6 +1761,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  AuthNativeReturnRoute: AuthNativeReturnRoute,
   HiringIdRoute: HiringIdRoute,
   HiringBusinessRoute: HiringBusinessRoute,
   LearnTrackRoute: LearnTrackRoute,
