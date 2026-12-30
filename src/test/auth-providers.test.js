@@ -34,7 +34,7 @@ describe("social sign-in rules", () => {
 
 import { visibleProviders } from "../lib/auth-providers.ts";
 import { nonceMatches } from "../lib/native-oauth.ts";
-import { looksLikeAuthReturn } from "../lib/native-return-capture.ts";
+import { arrivedAccessToken } from "../lib/native-return-capture.ts";
 
 describe("phone app sign-in rules", () => {
   const on = { apple: true, google: true };
@@ -56,8 +56,9 @@ describe("phone app sign-in rules", () => {
     expect(nonceMatches(null, "abc", now)).toBe(false);
   });
   test("only a fresh provider return is handed to the app", () => {
-    expect(looksLikeAuthReturn("/auth/native-return", "?n=1", "#access_token=a&refresh_token=b")).toBe(true);
-    expect(looksLikeAuthReturn("/auth/native-return", "?n=1", "")).toBe(false);
-    expect(looksLikeAuthReturn("/auth", "", "#access_token=a")).toBe(false);
+    expect(arrivedAccessToken("/auth/native-return", "#access_token=a&refresh_token=b")).toBe("a");
+    expect(arrivedAccessToken("/auth/native-return", "")).toBe(null);
+    expect(arrivedAccessToken("/auth/native-return", "#code=1")).toBe(null);
+    expect(arrivedAccessToken("/auth", "#access_token=a")).toBe(null);
   });
 });

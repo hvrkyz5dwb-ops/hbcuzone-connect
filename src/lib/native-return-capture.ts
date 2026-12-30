@@ -5,11 +5,14 @@
 // existed in a browser can never be pushed out through a crafted link.
 export const NATIVE_RETURN_PATH = "/auth/native-return";
 
-export function looksLikeAuthReturn(pathname: string, search: string, hash: string): boolean {
-  if (pathname !== NATIVE_RETURN_PATH) return false;
-  return /(^|[?&#])(access_token|refresh_token|code)=/.test(`${search}${hash}`);
+/** The access token a provider return carries in the address, if any. */
+export function arrivedAccessToken(pathname: string, hash: string): string | null {
+  if (pathname !== NATIVE_RETURN_PATH) return null;
+  const value = new URLSearchParams(hash.replace(/^#/, "")).get("access_token");
+  return value && value.length > 0 ? value : null;
 }
 
-export const arrivedWithAuth: boolean =
-  typeof window !== "undefined" &&
-  looksLikeAuthReturn(window.location.pathname, window.location.search, window.location.hash);
+export const arrivedToken: string | null =
+  typeof window !== "undefined"
+    ? arrivedAccessToken(window.location.pathname, window.location.hash)
+    : null;

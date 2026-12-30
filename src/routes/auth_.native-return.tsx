@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { oauthReturnError } from "@/lib/auth-providers";
-import { arrivedWithAuth } from "@/lib/native-return-capture";
+import { arrivedToken } from "@/lib/native-return-capture";
 import pluguLogo from "@/assets/plugu-charger-mark.png";
 
 // Shown inside the phone's browser sheet after Apple or Google finishes. It
@@ -46,8 +46,9 @@ function NativeReturn() {
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
       const session = data.session;
-      // Only a sign-in that just arrived on this page is handed to the app.
-      if (!session || !arrivedWithAuth) {
+      // Only the exact sign-in that just arrived on this page is handed to the
+      // app; a session that already existed here is left untouched.
+      if (!session || !arrivedToken || session.access_token !== arrivedToken) {
         setFailed(true);
         go(`plugu://oauth-callback?n=${encodeURIComponent(nonce)}&error=not_completed`);
         return;
