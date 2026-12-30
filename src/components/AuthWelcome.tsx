@@ -3,7 +3,9 @@ import { Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import appleLogo from "@/assets/apple-logo-black.svg.asset.json";
 
-type OAuthProvider = "google" | "apple";
+import type { SocialProvider } from "@/lib/auth-providers";
+
+type OAuthProvider = SocialProvider;
 
 type AuthWelcomeProps = {
   agreeTerms: boolean;
@@ -39,23 +41,23 @@ export function AuthWelcome({
         paddingTop: "max(1.5rem, env(safe-area-inset-top))",
       }}
     >
-      <div className="min-h-[42vh] sm:min-h-[34vh] flex-1" aria-hidden="true" />
+      <div className="min-h-24 flex-1" aria-hidden="true" />
 
-      <div className="pb-2">
-        <p className="text-4xl font-bold tracking-[0.3em] text-primary">PLUGU</p>
-        <h1 className="mt-3 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
+      <div className="view-enter pb-2">
+        <p className="text-3xl font-bold [text-shadow:0_2px_14px_var(--background)] sm:text-4xl tracking-[0.3em] text-primary">PLUGU</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground [text-shadow:0_2px_14px_var(--background)] sm:text-5xl">
           Get Plugged In.
         </h1>
-        <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+        <p className="mt-2 text-base leading-relaxed text-foreground/85 [text-shadow:0_1px_10px_var(--background)]">
           Your campus. Your connections. Your opportunities.
         </p>
 
-        <div className="mt-8 space-y-3">
+        <div className="mt-6 space-y-2.5">
           <Button
             type="button"
             onClick={onCreate}
             disabled={busy}
-            className="h-14 w-full rounded-2xl border border-primary/60 text-base font-bold text-primary-foreground shadow-[var(--shadow-glow)]"
+            className="h-12 w-full rounded-2xl border border-primary/60 text-[17px] font-bold text-primary-foreground shadow-[var(--shadow-glow)] transition-transform duration-150 active:scale-[0.98]"
             style={{ background: "var(--gradient-bronze)" }}
           >
             Create Free Account
@@ -66,53 +68,18 @@ export function AuthWelcome({
             variant="outline"
             onClick={onSignIn}
             disabled={busy}
-            className="h-14 w-full rounded-2xl border-primary/70 bg-background/35 text-base font-semibold text-foreground backdrop-blur-md hover:bg-primary/10 hover:text-foreground"
+            className="h-12 w-full rounded-2xl border-primary/70 bg-background/35 text-[17px] font-semibold text-foreground backdrop-blur-md transition-transform duration-150 hover:bg-primary/10 hover:text-foreground active:scale-[0.98]"
           >
             <Mail className="h-5 w-5 text-primary" aria-hidden="true" />
             Sign in with School Email
           </Button>
 
-          <Button
-            type="button"
-            onClick={() => onOAuth("apple")}
-            disabled={busy}
-            className="h-14 w-full rounded-2xl border text-base font-medium hover:opacity-90"
-            style={{
-              backgroundColor: "var(--provider-apple-background)",
-              color: "var(--provider-apple-foreground)",
-              borderColor: "var(--provider-apple-background)",
-            }}
-          >
-            {oauthBusy === "apple" ? (
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            ) : (
-              <img src={appleLogo.url} alt="" width="56" height="56" className="h-14 w-14 shrink-0" />
-            )}
-            Continue with Apple
-          </Button>
-
-          <Button
-            type="button"
-            onClick={() => onOAuth("google")}
-            disabled={busy}
-            className="h-14 w-full rounded-2xl border text-base font-medium hover:opacity-90"
-            style={{
-              backgroundColor: "var(--provider-google-background)",
-              color: "var(--provider-google-foreground)",
-              borderColor: "var(--provider-google-border)",
-            }}
-          >
-            {oauthBusy === "google" ? (
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            ) : (
-              <GoogleMark />
-            )}
-            Continue with Google
-          </Button>
+          <ProviderButtons busy={busy} oauthBusy={oauthBusy} onOAuth={onOAuth} />
         </div>
 
-        <label className="mt-5 flex min-h-11 cursor-pointer items-center justify-center gap-2 text-left text-xs leading-relaxed text-muted-foreground">
+        <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-center gap-2 text-left text-xs leading-relaxed text-muted-foreground">
           <input
+            id="auth-consent"
             type="checkbox"
             checked={agreeTerms}
             onChange={(event) => onAgreeTerms(event.target.checked)}
@@ -140,31 +107,31 @@ export function AuthWelcome({
           </span>
         </label>
 
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={onGuest}
-          disabled={busy}
-          className="mt-2 min-h-11 w-full text-lg font-semibold text-primary hover:bg-primary/10 hover:text-primary"
-        >
-          Explore as a Guest
-        </Button>
-
         {err && (
           <p
             role="alert"
-            className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-left text-xs text-destructive"
+            className="mt-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-left text-xs text-destructive"
           >
             {err}
           </p>
         )}
         {msg && !err && (
-          <p className="mt-3 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-primary">
+          <p className="mt-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-primary">
             {msg}
           </p>
         )}
 
-        <nav aria-label="Legal and support" className="mt-5 flex items-center justify-center gap-3 text-sm text-muted-foreground">
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onGuest}
+          disabled={busy}
+          className="mt-1 min-h-11 w-full text-[17px] font-semibold text-primary transition-transform duration-150 hover:bg-primary/10 hover:text-primary active:scale-[0.98]"
+        >
+          Explore as a Guest
+        </Button>
+
+        <nav aria-label="Legal and support" className="mt-2 flex items-center justify-center gap-3 text-sm text-muted-foreground">
           <Link to="/terms" className="tap py-2 hover:text-foreground">
             Terms
           </Link>
@@ -179,6 +146,66 @@ export function AuthWelcome({
         </nav>
       </div>
     </section>
+  );
+}
+
+export function ProviderButtons({
+  busy,
+  oauthBusy,
+  onOAuth,
+}: {
+  busy: boolean;
+  oauthBusy: OAuthProvider | null;
+  onOAuth: (provider: OAuthProvider) => void;
+}) {
+  // Apple and Google follow each brand's own button rules: equal size, the
+  // official marks, white-on-dark for Apple, Google's dark theme.
+  const shape =
+    "h-12 w-full rounded-2xl border transition-transform duration-150 hover:opacity-90 active:scale-[0.98]";
+  return (
+    <>
+      <Button
+        type="button"
+        onClick={() => onOAuth("apple")}
+        disabled={busy}
+        aria-busy={oauthBusy === "apple"}
+        className={`${shape} gap-0 pl-0 pr-6 text-[20px] font-medium`}
+        style={{
+          backgroundColor: "var(--provider-apple-background)",
+          color: "var(--provider-apple-foreground)",
+          borderColor: "var(--provider-apple-background)",
+        }}
+      >
+        <span className="grid h-12 w-12 shrink-0 place-items-center" aria-hidden="true">
+          {oauthBusy === "apple" ? (
+            <Loader2 className="animate-spin" style={{ width: 20, height: 20 }} />
+          ) : (
+            <img src={appleLogo.url} alt="" width="48" height="48" className="h-12 w-12" />
+          )}
+        </span>
+        Continue with Apple
+      </Button>
+
+      <Button
+        type="button"
+        onClick={() => onOAuth("google")}
+        disabled={busy}
+        aria-busy={oauthBusy === "google"}
+        className={`${shape} gap-2.5 px-3 text-[17px] font-medium`}
+        style={{
+          backgroundColor: "var(--provider-google-background)",
+          color: "var(--provider-google-foreground)",
+          borderColor: "var(--provider-google-border)",
+        }}
+      >
+        {oauthBusy === "google" ? (
+          <Loader2 className="animate-spin" aria-hidden="true" style={{ width: 18, height: 18 }} />
+        ) : (
+          <GoogleMark />
+        )}
+        Continue with Google
+      </Button>
+    </>
   );
 }
 

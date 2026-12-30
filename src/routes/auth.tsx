@@ -2,13 +2,21 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { validateStudentEmail, isHbcuDomain, authRedirectUrl } from "@/lib/auth";
-import { ShieldCheck, Mail, AlertCircle, Loader2 } from "lucide-react";
+import { ShieldCheck, Mail, AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import pluguLogo from "@/assets/plugu-charger-mark.png";
 import authCampus from "@/assets/plugu-auth-campus.png.asset.json";
 import { POLICY_VERSION, recordPolicyAcceptance } from "@/lib/policy";
 
 import { friendlyError } from "@/lib/friendly-errors";
-import { AuthWelcome } from "@/components/AuthWelcome";
+import { AuthWelcome, ProviderButtons } from "@/components/AuthWelcome";
+import {
+  oauthErrorMessage,
+  oauthReturnError,
+  parseEnabledProviders,
+  providerBlocked,
+  providerUnavailableMessage,
+  type SocialProvider,
+} from "@/lib/auth-providers";
 import { lovable } from "@/integrations/lovable/index";
 
 export const Route = createFileRoute("/auth")({
@@ -40,6 +48,26 @@ type Mode = "welcome" | "sign-in" | "sign-up" | "forgot";
 
 const OAUTH_POLICY_KEY = "plugu.auth.policyPending";
 const OAUTH_NEXT_KEY = "plugu.auth.next";
+// Set just before leaving for Apple or Google, so the return trip shows a
+// calm "Signing you in" state instead of flashing the welcome screen.
+const OAUTH_RETURN_KEY = "plugu.auth.oauthReturn";
+
+function readReturnProvider(): SocialProvider | null {
+  try {
+    const value = window.sessionStorage.getItem(OAUTH_RETURN_KEY);
+    return value === "apple" || value === "google" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearReturnProvider() {
+  try {
+    window.sessionStorage.removeItem(OAUTH_RETURN_KEY);
+  } catch {
+    // Storage may be unavailable; nothing to clear then.
+  }
+}
 
 function AuthPage() {
   const { next, mode: initialMode } = Route.useSearch();
@@ -52,7 +80,20 @@ function AuthPage() {
   useEffect(() => {
     let active = true;
     supabase.auth.getSession().then(async ({ data }) => {
-      if (!active || !data.session) return;
+      if (!active) return;
+      if (!data.session) {
+        // Came back from Apple or Google without a session: say why, honestly.
+        const provider = readReturnProvider();
+        const raw = oauthReturnError(window.location.search, window.location.hash);
+        clearReturnProvider();
+        if (raw) {
+          setErr(oauthErrorMessage(provider, raw));
+          window.history.replaceState(null, "", `${window.location.pathname}?next=${encodeURIComponent(safeNext(next))}`);
+        }
+        setReturning(false);
+        return;
+      }
+      clearReturnProvider();
       let destination = next;
       try {
         const pendingPolicy = window.localStorage.getItem(OAUTH_POLICY_KEY);
@@ -90,7 +131,40 @@ function AuthPage() {
   const [agreeTerms, setAgreeTerms] = useState(false);
 
   const [busy, setBusy] = useState(false);
-  const [oauthBusy, setOauthBusy] = useState<"google" | "apple" | null>(null);
+  const [oauthBusy, setOauthBusy] = useState<SocialProvider | null>(null);
+  const [returning, setReturning] = useState<boolean>(() => readReturnProvider() !== null);
+  const [enabledProviders, setEnabledProviders] = useState<Record<SocialProvider, boolean> | null>(
+    null,
+  );
+
+  // Ask the backend which sign-in methods are switched on, so a method that
+  // isn't ready shows an honest message instead of leaving the app.
+  useEffect(() => {
+    const controller = new AbortController();
+    const url = import.meta.env.VITE_SUPABASE_URL;
+    const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !key) return;
+    fetch(`${url}/auth/v1/settings`, { headers: { apikey: key }, signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => setEnabledProviders(parseEnabledProviders(json)))
+      .catch(() => {
+        // Unknown availability never blocks a real attempt.
+      });
+    return () => controller.abort();
+  }, []);
+
+  // Returning with the browser's Back button restores this page from memory:
+  // release the buttons so nobody is left with a spinner that never ends.
+  useEffect(() => {
+    function onPageShow(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      clearReturnProvider();
+      setOauthBusy(null);
+      setReturning(false);
+    }
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -124,12 +198,21 @@ function AuthPage() {
     window.location.href = safeNext(next);
   }
 
-  async function onOAuth(provider: "google" | "apple") {
+  async function onOAuth(provider: SocialProvider) {
     if (busy || oauthBusy) return;
     setErr(null);
     setMsg(null);
     if (!agreeTerms) {
       setErr("Accept the Terms of Use and Privacy Policy to continue.");
+      document.getElementById("auth-consent")?.focus();
+      return;
+    }
+    if (providerBlocked(enabledProviders, provider)) {
+      setErr(providerUnavailableMessage(provider));
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setErr("You're offline. Check your connection and try again.");
       return;
     }
 
@@ -137,6 +220,7 @@ function AuthPage() {
     try {
       window.localStorage.setItem(OAUTH_POLICY_KEY, POLICY_VERSION);
       window.localStorage.setItem(OAUTH_NEXT_KEY, safeNext(next));
+      window.sessionStorage.setItem(OAUTH_RETURN_KEY, provider);
     } catch {
       // The OAuth flow can still proceed when browser storage is unavailable.
     }
@@ -146,16 +230,14 @@ function AuthPage() {
     });
     if (result.error) {
       setOauthBusy(null);
+      clearReturnProvider();
       const raw = result.error instanceof Error ? result.error.message : String(result.error);
-      if (provider === "apple" && /provider|enabled|configured|unsupported/i.test(raw)) {
-        setErr("Apple sign-in isn't set up yet. Use your school email or Google.");
-      } else {
-        setErr(friendlyError(result.error, "Sign-in couldn't start. Please try again."));
-      }
+      setErr(oauthErrorMessage(provider, raw));
       return;
     }
     if (result.redirected) return;
 
+    clearReturnProvider();
     try {
       await recordPolicyAcceptance();
       window.localStorage.removeItem(OAUTH_POLICY_KEY);
@@ -337,7 +419,19 @@ function AuthPage() {
       />
       <div className="auth-welcome-shade absolute inset-0" aria-hidden="true" />
 
-      {mode === "welcome" ? (
+      {returning ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="view-enter relative z-10 flex min-h-screen flex-col items-center justify-center gap-4 bg-background/70 px-6 text-center backdrop-blur-md"
+        >
+          <img src={pluguLogo} alt="" className="h-14 w-14 object-contain" />
+          <p className="flex items-center gap-2 text-base font-semibold text-foreground">
+            <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+            Signing you in…
+          </p>
+        </div>
+      ) : mode === "welcome" ? (
         <AuthWelcome
           agreeTerms={agreeTerms}
           busy={busy || oauthBusy !== null}
@@ -351,8 +445,22 @@ function AuthPage() {
           onSignIn={() => reset("sign-in")}
         />
       ) : (
-        <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-10">
-          <div className="w-full max-w-sm rounded-3xl border border-primary/20 bg-background/90 p-6 shadow-[var(--shadow-elegant)] backdrop-blur-xl">
+        <div
+          className="relative z-10 flex min-h-screen items-center justify-center px-4 py-10"
+          style={{
+            paddingTop: "max(2.5rem, env(safe-area-inset-top))",
+            paddingBottom: "max(2.5rem, env(safe-area-inset-bottom))",
+          }}
+        >
+          <div key={mode} className="view-enter w-full max-w-sm rounded-3xl border border-primary/20 bg-background/90 p-6 shadow-[var(--shadow-elegant)] backdrop-blur-xl">
+        <button
+          type="button"
+          onClick={() => reset("welcome")}
+          className="tap -ml-2 mb-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium text-primary"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back
+        </button>
         <div className="flex items-center gap-2">
           <img
             src={pluguLogo}
@@ -373,7 +481,9 @@ function AuthPage() {
             ? "Enter your PlugU email — we'll send a secure reset link."
             : isBusiness && mode === "sign-up"
               ? "Local businesses hire student Plugs. No .edu needed — we verify your business before you can post."
-              : "Use your school-issued email. We’ll confirm your school automatically; you can complete your profile later."}
+              : mode === "sign-in"
+                ? "Welcome back. Sign in with the email on your PlugU account."
+                : "Use your school-issued email. We’ll confirm your school automatically; you can complete your profile later."}
         </p>
         {/* Primary mode switch — returning users (and App Review) must be able
             to reach Sign in immediately, without hunting for a small link. */}
@@ -445,30 +555,6 @@ function AuthPage() {
               onChange={setPassword}
               autoComplete="current-password"
             />
-
-            {/* Existing accounts can authenticate first; TermsGate records any
-              missing current acceptance immediately after session recovery. */}
-            <div className="mt-1 space-y-2 rounded-xl border border-border bg-background/60 p-3 text-[12px] leading-snug">
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
-                <Link to="/terms" className="tap underline text-primary py-1">
-                  Terms of Use
-                </Link>
-                <Link to="/privacy" className="tap underline text-primary py-1">
-                  Privacy Policy
-                </Link>
-                <Link to="/community-guidelines" className="tap underline text-primary py-1">
-                  Community Guidelines
-                </Link>
-                <Link to="/seller-agreement" className="tap underline text-primary py-1">
-                  Marketplace Agreement
-                </Link>
-              </div>
-              <p>
-                I agree to PlugU's Terms of Use (EULA), Privacy Policy, Community Guidelines and
-                Marketplace Agreement. I understand that prohibited or abusive content may be
-                removed and accounts may be suspended.
-              </p>
-            </div>
 
             <Feedback err={err} msg={msg} />
             <button
@@ -640,6 +726,23 @@ function AuthPage() {
           </form>
         )}
 
+        {(mode === "sign-in" || (mode === "sign-up" && !isBusiness)) && (
+          <div className="mt-5">
+            <div className="flex items-center gap-3 text-[11px] uppercase tracking-widest text-muted-foreground">
+              <span className="h-px flex-1 bg-border" aria-hidden="true" />
+              or
+              <span className="h-px flex-1 bg-border" aria-hidden="true" />
+            </div>
+            <div className="mt-4 space-y-2.5">
+              <ProviderButtons
+                busy={busy || oauthBusy !== null}
+                oauthBusy={oauthBusy}
+                onOAuth={onOAuth}
+              />
+            </div>
+          </div>
+        )}
+
         <button
           onClick={() => navigate({ to: "/" })}
           className="mt-4 w-full text-[11px] text-muted-foreground"
@@ -696,7 +799,7 @@ function PasswordField({
         required
         minLength={8}
         autoComplete={autoComplete}
-        placeholder="At least 8 characters"
+        placeholder={autoComplete === "current-password" ? "Your password" : "At least 8 characters"}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
@@ -730,13 +833,14 @@ function Check({
       <span className="grid h-11 w-11 shrink-0 place-items-center">
         <input
           type="checkbox"
+          id="auth-consent"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
           aria-label="I agree to the Terms of Use, Privacy Policy, Community Guidelines, and Marketplace Agreement"
           className="h-5 w-5 shrink-0 accent-[var(--plugu-gold)]"
         />
       </span>
-      <span className="self-center">{children}</span>
+      <span className="self-center text-xs leading-relaxed text-muted-foreground">{children}</span>
     </label>
   );
 }
