@@ -2,10 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { validateStudentEmail, isHbcuDomain, authRedirectUrl } from "@/lib/auth";
-import { SchoolPicker } from "@/components/SchoolPicker";
 import { ShieldCheck, Mail, AlertCircle, Loader2 } from "lucide-react";
 import pluguLogo from "@/assets/plugu-charger-mark.png";
-import { POLICY_CONSENT_TEXT, POLICY_VERSION, recordPolicyAcceptance } from "@/lib/policy";
+import { POLICY_VERSION, recordPolicyAcceptance } from "@/lib/policy";
 
 import { friendlyError } from "@/lib/friendly-errors";
 
@@ -16,7 +15,7 @@ export const Route = createFileRoute("/auth")({
       { title: "Create your PlugU account" },
       {
         name: "description",
-        content: "PlugU is students-only. Create your account with a verified .edu email.",
+        content: "Create your PlugU account with your school-issued email.",
       },
     ],
   }),
@@ -33,8 +32,6 @@ function safeNext(next: string | undefined): string {
   if (!next.startsWith("/") || next.startsWith("//")) return "/";
   return next;
 }
-
-const YEARS = ["Freshman", "Sophomore", "Junior", "Senior", "Grad"];
 
 type Mode = "sign-in" | "sign-up" | "forgot";
 
@@ -70,9 +67,6 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [businessName, setBusinessName] = useState("");
-  const [school, setSchool] = useState("");
-  const [year, setYear] = useState("Freshman");
-  const [major, setMajor] = useState("");
   const [agreeTerms, setAgreeTerms] = useState(false);
 
   const [busy, setBusy] = useState(false);
@@ -83,8 +77,8 @@ function AuthPage() {
     const trimmed = email.trim();
     if (!trimmed || !trimmed.includes("@")) return null;
     if (isBusiness) return null; // business emails aren't school-checked
-    return validateStudentEmail(trimmed, mode === "sign-up" ? school || undefined : undefined);
-  }, [email, school, mode, isBusiness]);
+    return validateStudentEmail(trimmed);
+  }, [email, isBusiness]);
 
   function reset(nextMode: Mode) {
     setErr(null);
@@ -157,8 +151,7 @@ function AuthPage() {
         isBusiness ? "Enter the owner or representative name." : "Enter your full name.",
       );
     if (isBusiness && !businessName.trim()) return setErr("Enter your business name.");
-    if (!isBusiness && !school.trim()) return setErr("Select your school.");
-    const check = isBusiness ? null : validateStudentEmail(email, school);
+    const check = isBusiness ? null : validateStudentEmail(email);
     if (check && !check.ok) return setErr(check.reason);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
       return setErr("Enter a valid email address.");
@@ -181,12 +174,8 @@ function AuthPage() {
       : {
           account_type: "student",
           full_name: fullName.trim(),
-          school_name:
-            school.trim() ||
-            (check as { ok: true; school: { name: string }; domain: string }).school.name,
+          school_name: (check as { ok: true; school: { name: string } }).school.name,
           school_domain: (check as { ok: true; domain: string }).domain,
-          year,
-          major: major.trim() || "Undeclared",
           is_hbcu_student: isHbcuDomain((check as { ok: true; domain: string }).domain),
           terms_accepted: "true",
           policy_version: POLICY_VERSION,
@@ -294,21 +283,8 @@ function AuthPage() {
             ? "Enter your PlugU email — we'll send a secure reset link."
             : isBusiness && mode === "sign-up"
               ? "Local businesses hire student Plugs. No .edu needed — we verify your business before you can post."
-              : "Buy, sell, book and build on your campus. For students and student-owned businesses at schools across the U.S. — verify with your school-issued .edu email."}
+              : "Use your school-issued email. We’ll confirm your school automatically; you can complete your profile later."}
         </p>
-        {mode === "sign-up" && !isBusiness && (
-          <p className="mt-2 text-[11px] text-muted-foreground">
-            No .edu address at your school?{" "}
-            <Link
-              to="/request-school-access"
-              className="tap font-semibold text-primary underline underline-offset-2"
-            >
-              Request manual review
-            </Link>{" "}
-            — a person on the PlugU team verifies you by hand.
-          </p>
-        )}
-
         {/* Primary mode switch — returning users (and App Review) must be able
             to reach Sign in immediately, without hunting for a small link. */}
         {mode !== "forgot" && (
@@ -344,11 +320,19 @@ function AuthPage() {
             <Check checked={agreeTerms} onChange={setAgreeTerms}>
               I agree to PlugU's{" "}
               <Link to="/terms" className="text-primary underline">
-                Terms of Use
-              </Link>{" "}
-              and{" "}
+                Terms
+              </Link>
+              ,{" "}
               <Link to="/privacy" className="text-primary underline">
                 Privacy Policy
+              </Link>
+              ,{" "}
+              <Link to="/community-guidelines" className="text-primary underline">
+                Guidelines
+              </Link>{" "}
+              and{" "}
+              <Link to="/seller-agreement" className="text-primary underline">
+                Marketplace Agreement
               </Link>
               .
             </Check>
@@ -474,7 +458,7 @@ function AuthPage() {
                   required
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
-                  placeholder="Campus Corner Cafe"
+                  placeholder="Your business name"
                   className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
                 />
               </Labeled>
@@ -485,11 +469,10 @@ function AuthPage() {
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Jordan Carter"
+                placeholder="Your full name"
                 className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
               />
             </Labeled>
-            {!isBusiness && <SchoolPicker value={school} onChange={setSchool} />}
             <EmailField value={email} onChange={setEmail} business={isBusiness} />
             {!isBusiness && emailCheck && !emailCheck.ok && email.includes("@") && (
               <p className="flex items-start gap-1.5 text-[11px] text-destructive">
@@ -503,11 +486,11 @@ function AuthPage() {
             )}
             {!isBusiness && (
               <p className="text-[11px] text-muted-foreground">
-                School not listed?{" "}
+                No .edu address?{" "}
                 <Link to="/request-school-access" className="text-primary underline">
-                  Request access
-                </Link>{" "}
-                after creating your account.
+                  Request manual review
+                </Link>
+                .
               </p>
             )}
             {isBusiness && (
@@ -517,53 +500,10 @@ function AuthPage() {
                 students.
               </p>
             )}
-            {!isBusiness && (
-              <div className="grid grid-cols-2 gap-3">
-                <Labeled label="Year">
-                  <select
-                    value={year}
-                    onChange={(e) => setYear(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
-                  >
-                    {YEARS.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
-                </Labeled>
-                <Labeled label="Major">
-                  <input
-                    value={major}
-                    onChange={(e) => setMajor(e.target.value)}
-                    placeholder="Business"
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm"
-                  />
-                </Labeled>
-              </div>
-            )}
             <PasswordField value={password} onChange={setPassword} autoComplete="new-password" />
             <p className="text-[10px] text-muted-foreground">
               Min 8 characters. Leaked passwords are blocked.
             </p>
-
-            <div className="mt-1 space-y-2 rounded-xl border border-border bg-background/60 p-3 text-[12px] leading-snug">
-              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
-                <Link to="/terms" className="tap underline text-primary py-1">
-                  Terms of Use (EULA)
-                </Link>
-                <Link to="/privacy" className="tap underline text-primary py-1">
-                  Privacy Policy
-                </Link>
-                <Link to="/community-guidelines" className="tap underline text-primary py-1">
-                  Community Guidelines
-                </Link>
-                <Link to="/seller-agreement" className="tap underline text-primary py-1">
-                  Marketplace Agreement
-                </Link>
-              </div>
-              <p>{POLICY_CONSENT_TEXT}</p>
-            </div>
 
             <Feedback err={err} msg={msg} />
             <button
@@ -585,25 +525,6 @@ function AuthPage() {
             >
               Already have an account? Sign in
             </button>
-
-            <p className="mt-4 text-center text-[11px] leading-relaxed text-muted-foreground">
-              PlugU does not permit or promote the sale, purchase, distribution, or advertisement of
-              illegal drugs, controlled substances, weapons, or other{" "}
-              <Link
-                to="/community-guidelines"
-                className="underline hover:text-foreground transition-colors"
-              >
-                prohibited items
-              </Link>
-              . Accounts that violate this{" "}
-              <Link
-                to="/community-guidelines"
-                className="underline hover:text-foreground transition-colors"
-              >
-                policy
-              </Link>{" "}
-              may be suspended or permanently removed.
-            </p>
           </form>
         )}
 
@@ -719,7 +640,7 @@ function Check({
           type="checkbox"
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
-          aria-label="I agree to the Terms of Use and Privacy Policy"
+          aria-label="I agree to the Terms of Use, Privacy Policy, Community Guidelines, and Marketplace Agreement"
           className="h-5 w-5 shrink-0 accent-[var(--plugu-gold)]"
         />
       </span>
