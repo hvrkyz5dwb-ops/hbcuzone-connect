@@ -34,7 +34,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "PlugU — Connecting Campus" },
-      { name: "description", content: "The campus marketplace + utility app for HBCU students. Find vendors, services, events, rides, and deals on or near campus." },
+      { name: "description", content: "The campus marketplace + utility app for students at schools across the U.S. and their local communities. Find goods, services, events, rides, and deals on or near campus." },
       { property: "og:title", content: "PlugU — Connecting Campus" },
       { property: "og:description", content: "Plug in. Stand out. Stay connected." },
        { property: "og:type", content: "website" },

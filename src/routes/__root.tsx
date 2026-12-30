@@ -37,7 +37,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" },
       { title: "PlugU — Connecting Campus" },
-      { name: "description", content: "Campus marketplace + utility app for HBCU students." },
+      { name: "description", content: "Campus marketplace + utility app for students at schools across the U.S. and their local communities." },
       { name: "author", content: "PlugU" },
       { property: "og:title", content: "PlugU — Connecting Campus" },
       { property: "og:description", content: "Plug in. Stand out. Stay connected." },
