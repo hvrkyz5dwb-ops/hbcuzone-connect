@@ -4,9 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { validateStudentEmail, isHbcuDomain, authRedirectUrl } from "@/lib/auth";
 import { ShieldCheck, Mail, AlertCircle, Loader2 } from "lucide-react";
 import pluguLogo from "@/assets/plugu-charger-mark.png";
+import authCampus from "@/assets/plugu-auth-campus.png.asset.json";
 import { POLICY_VERSION, recordPolicyAcceptance } from "@/lib/policy";
 
 import { friendlyError } from "@/lib/friendly-errors";
+import { AuthWelcome } from "@/components/AuthWelcome";
+import { lovable } from "@/integrations/lovable/index";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -33,7 +36,10 @@ function safeNext(next: string | undefined): string {
   return next;
 }
 
-type Mode = "sign-in" | "sign-up" | "forgot";
+type Mode = "welcome" | "sign-in" | "sign-up" | "forgot";
+
+const OAUTH_POLICY_KEY = "plugu.auth.policyPending";
+const OAUTH_NEXT_KEY = "plugu.auth.next";
 
 function AuthPage() {
   const { next, mode: initialMode } = Route.useSearch();
@@ -45,17 +51,31 @@ function AuthPage() {
   // than the server HTML and React threw a hydration mismatch.
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (active && data.session) window.location.replace(safeNext(next));
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!active || !data.session) return;
+      let destination = next;
+      try {
+        const pendingPolicy = window.localStorage.getItem(OAUTH_POLICY_KEY);
+        const pendingNext = window.localStorage.getItem(OAUTH_NEXT_KEY);
+        if (pendingNext) destination = pendingNext;
+        if (pendingPolicy === POLICY_VERSION) {
+          await recordPolicyAcceptance();
+          window.localStorage.removeItem(OAUTH_POLICY_KEY);
+        }
+        window.localStorage.removeItem(OAUTH_NEXT_KEY);
+      } catch {
+        // A failed policy log must never trap a signed-in user on this page.
+      }
+      if (active) window.location.replace(safeNext(destination));
     });
     return () => {
       active = false;
     };
   }, [next]);
 
-  // Default to create-account. Sign in is only reachable via the small link
-  // for returning users on a new device.
-  const [mode, setMode] = useState<Mode>(initialMode === "sign-in" ? "sign-in" : "sign-up");
+  const [mode, setMode] = useState<Mode>(
+    initialMode === "sign-in" ? "sign-in" : initialMode === "sign-up" ? "sign-up" : "welcome",
+  );
 
   // Two kinds of account. Students must hold a verified .edu address;
   // local businesses sign up with any work email and are verified by hand
@@ -70,6 +90,7 @@ function AuthPage() {
   const [agreeTerms, setAgreeTerms] = useState(false);
 
   const [busy, setBusy] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState<"google" | "apple" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -99,6 +120,48 @@ function AuthPage() {
       );
     } catch {
       // Guest policy persistence is best effort; the public flow should still continue.
+    }
+    window.location.href = safeNext(next);
+  }
+
+  async function onOAuth(provider: "google" | "apple") {
+    if (busy || oauthBusy) return;
+    setErr(null);
+    setMsg(null);
+    if (!agreeTerms) {
+      setErr("Accept the Terms of Use and Privacy Policy to continue.");
+      return;
+    }
+
+    setOauthBusy(provider);
+    try {
+      window.localStorage.setItem(OAUTH_POLICY_KEY, POLICY_VERSION);
+      window.localStorage.setItem(OAUTH_NEXT_KEY, safeNext(next));
+    } catch {
+      // The OAuth flow can still proceed when browser storage is unavailable.
+    }
+
+    const result = await lovable.auth.signInWithOAuth(provider, {
+      redirect_uri: `${window.location.origin}/auth`,
+    });
+    if (result.error) {
+      setOauthBusy(null);
+      const raw = result.error instanceof Error ? result.error.message : String(result.error);
+      if (provider === "apple" && /provider|enabled|configured|unsupported/i.test(raw)) {
+        setErr("Apple sign-in isn't set up yet. Use your school email or Google.");
+      } else {
+        setErr(friendlyError(result.error, "Sign-in couldn't start. Please try again."));
+      }
+      return;
+    }
+    if (result.redirected) return;
+
+    try {
+      await recordPolicyAcceptance();
+      window.localStorage.removeItem(OAUTH_POLICY_KEY);
+      window.localStorage.removeItem(OAUTH_NEXT_KEY);
+    } catch {
+      // Policy logging is best effort; the authenticated session can proceed.
     }
     window.location.href = safeNext(next);
   }
@@ -261,8 +324,35 @@ function AuthPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-background px-4 py-10 text-foreground">
-      <div className="w-full max-w-sm rounded-3xl border border-border bg-card p-6 shadow-[var(--shadow-elegant)]">
+    <main className="relative min-h-screen bg-background text-foreground">
+      <img
+        src={authCampus.url}
+        alt=""
+        width="1008"
+        height="1792"
+        fetchPriority="high"
+        draggable={false}
+        className="absolute inset-0 h-full w-full object-cover object-[center_35%]"
+        aria-hidden="true"
+      />
+      <div className="auth-welcome-shade absolute inset-0" aria-hidden="true" />
+
+      {mode === "welcome" ? (
+        <AuthWelcome
+          agreeTerms={agreeTerms}
+          busy={busy || oauthBusy !== null}
+          err={err}
+          msg={msg}
+          oauthBusy={oauthBusy}
+          onAgreeTerms={setAgreeTerms}
+          onCreate={() => reset("sign-up")}
+          onGuest={continueAsGuest}
+          onOAuth={onOAuth}
+          onSignIn={() => reset("sign-in")}
+        />
+      ) : (
+        <div className="relative z-10 flex min-h-screen items-center justify-center px-4 py-10">
+          <div className="w-full max-w-sm rounded-3xl border border-primary/20 bg-background/90 p-6 shadow-[var(--shadow-elegant)] backdrop-blur-xl">
         <div className="flex items-center gap-2">
           <img
             src={pluguLogo}
@@ -556,7 +646,9 @@ function AuthPage() {
         >
           Back to PlugU
         </button>
-      </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

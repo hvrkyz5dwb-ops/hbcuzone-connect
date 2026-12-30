@@ -96,6 +96,11 @@
   --shadow-glow: 0 0 40px rgba(244, 201, 106, 0.22);
   --plugu-purple: oklch(0.62 0.22 295);
   --plugu-gold: #F4C96A;
+  --provider-apple-background: #FFFFFF;
+  --provider-apple-foreground: #000000;
+  --provider-google-background: #131314;
+  --provider-google-foreground: #E3E3E3;
+  --provider-google-border: #8E918F;
   --plugu-antique-gold: #B8873A;
   --plugu-antique-gold-hi: #E8C77A;
   --plugu-antique-gold-lo: #7A5820;
@@ -570,6 +575,17 @@ img, video { content-visibility: auto; }
     animation-duration: 0.001ms !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+.auth-welcome-shade {
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--background) 8%, transparent) 0%,
+    color-mix(in oklab, var(--background) 24%, transparent) 32%,
+    color-mix(in oklab, var(--background) 88%, transparent) 62%,
+    var(--background) 100%
+  );
 }
 
 /* In-app cinematic intro. The native iOS launch screen remains static. */
